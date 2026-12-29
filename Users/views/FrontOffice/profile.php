@@ -1,0 +1,78 @@
+<?php
+declare(strict_types=1);
+require_once dirname(__DIR__, 2) . '/config.php';
+require_once dirname(__DIR__, 2) . '/controllers/UsersController.php';
+
+requireLogin();
+$controller = new UsersController();
+$controller->handleProfileActions(currentUserId());
+$profile = $controller->getUser(currentUserId());
+$pageTitle = t('profile_title');
+
+require NUTRITUNSI_MODULE_DIR . '/views/partials/head.php';
+require NUTRITUNSI_MODULE_DIR . '/views/partials/navbar.php';
+?>
+<main class="page-main">
+    <div class="container">
+        <div class="page-header">
+            <div>
+                <h1><?= e(t('profile_title')) ?></h1>
+                <p><span class="badge badge-green"><?= e(tRole($profile['role_name'])) ?></span> &nbsp; <?= e($profile['email']) ?></p>
+            </div>
+        </div>
+
+        <?php require NUTRITUNSI_MODULE_DIR . '/views/partials/alerts.php'; ?>
+
+        <div class="grid grid-2">
+            <div class="form-card">
+                <h3 class="mb-2"><?= e(t('profile_update_info')) ?></h3>
+                <form method="post" enctype="multipart/form-data">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="update_profile">
+
+                    <div class="form-group">
+                        <label class="form-label" for="full_name"><?= e(t('auth_full_name')) ?></label>
+                        <input class="form-control" type="text" id="full_name" name="full_name" required value="<?= e($profile['full_name']) ?>">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="phone"><?= e(t('auth_phone')) ?></label>
+                        <input class="form-control" type="text" id="phone" name="phone" value="<?= e($profile['phone'] ?? '') ?>">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="address"><?= e(t('auth_address')) ?></label>
+                        <input class="form-control" type="text" id="address" name="address" value="<?= e($profile['address'] ?? '') ?>">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="profile_image"><?= e(t('image')) ?></label>
+                        <input class="form-control" type="file" id="profile_image" name="profile_image" accept="image/*">
+                        <div class="form-help"><?= e(t('upload_image_hint')) ?></div>
+                    </div>
+                    <button type="submit" class="btn btn-primary"><?= e(t('save')) ?></button>
+                </form>
+            </div>
+
+            <div class="form-card">
+                <h3 class="mb-2"><?= e(t('profile_change_password')) ?></h3>
+                <form method="post">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="change_password">
+
+                    <div class="form-group">
+                        <label class="form-label" for="current_password"><?= e(t('profile_current_password')) ?></label>
+                        <input class="form-control" type="password" id="current_password" name="current_password" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="new_password"><?= e(t('profile_new_password')) ?></label>
+                        <input class="form-control" type="password" id="new_password" name="new_password" minlength="6" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="confirm_password"><?= e(t('auth_password_confirm')) ?></label>
+                        <input class="form-control" type="password" id="confirm_password" name="confirm_password" minlength="6" required>
+                    </div>
+                    <button type="submit" class="btn btn-secondary"><?= e(t('save')) ?></button>
+                </form>
+            </div>
+        </div>
+    </div>
+</main>
+<?php require NUTRITUNSI_MODULE_DIR . '/views/partials/footer.php'; ?>
