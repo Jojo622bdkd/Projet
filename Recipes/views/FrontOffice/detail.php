@@ -32,13 +32,16 @@ require NUTRITUNSI_MODULE_DIR . '/views/partials/navbar.php';
         <?php require NUTRITUNSI_MODULE_DIR . '/views/partials/alerts.php'; ?>
 
         <div class="card mb-3">
-            <div class="card-media" style="height:260px;">
+            <div class="card-media recipe-detail-media">
                 <?php if ($img = mediaUrl($recipe['image'])): ?>
                     <img src="<?= e($img) ?>" alt="<?= e($recipe['title']) ?>">
                 <?php else: ?>
                     <span style="font-size:4.5rem;">🍲</span>
                 <?php endif; ?>
-                <span class="badge badge-green card-media-badge"><?= e(tCategory($recipe['category'])) ?></span>
+                <div class="recipe-card-meta-badges">
+                    <span class="badge"><?= e(tCategory($recipe['category'])) ?></span>
+                    <span class="badge badge-diff"><?= e(tDifficulty($recipe['difficulty'])) ?></span>
+                </div>
             </div>
             <div class="card-body">
                 <div class="page-header" style="margin-bottom:12px;">
@@ -132,7 +135,7 @@ require NUTRITUNSI_MODULE_DIR . '/views/partials/navbar.php';
             <div class="card">
                 <div class="card-body">
                     <h3 class="mb-2">👩‍🍳 <?= e(t('recipes_instructions')) ?></h3>
-                    <div style="white-space:pre-line;line-height:1.8;color:var(--text);"><?= e($recipe['instructions']) ?></div>
+                    <div class="recipe-step-text"><?= e($recipe['instructions']) ?></div>
                 </div>
             </div>
         </div>

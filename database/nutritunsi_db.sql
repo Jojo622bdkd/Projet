@@ -331,37 +331,37 @@ INSERT INTO `recipes` (`id`, `user_id`, `title`, `description`, `category`, `pre
 '1. Faire tremper les pois chiches une nuit.\n2. Les cuire avec l''ail écrasé et le cumin jusqu''à tendreté.\n3. Disposer le pain complet rassis en morceaux dans chaque bol.\n4. Verser le bouillon chaud avec les pois chiches.\n5. Ajouter harissa, huile d''olive, jus de citron et un œuf poché.',
 'Pois chiches, pain complet, huile d''olive, ail, cumin, harissa, citron, œufs',
 '420 kcal | 18g protéines | 54g glucides | 14g lipides | 11g fibres',
-'Gluten, Œufs', NULL, 'published'),
+'Gluten, Œufs', 'Recipes/views/assets/img/recipes/lablabi.jpg', 'published'),
 
 (2, 1, 'Salade Méchouia de Saison', 'Salade tunisienne grillée aux poivrons, tomates et oignons, relevée d''huile d''olive AOP et de câpres.', 'salad', 15, 25, 'easy', 4,
 '1. Griller les poivrons, tomates et oignons au four ou sur le grill.\n2. Laisser refroidir dans un sac couvert puis peler.\n3. Hacher finement ou écraser grossièrement.\n4. Assaisonner avec ail, carvi, sel et huile d''olive extra vierge.\n5. Garnir d''olives et de câpres.',
 'Poivrons verts, tomates, oignons, ail, huile d''olive, câpres, olives',
 '190 kcal | 4g protéines | 14g glucides | 13g lipides | 5g fibres',
-'Aucun', NULL, 'published'),
+'Aucun', 'Recipes/views/assets/img/recipes/mechouia.jpg', 'published'),
 
 (3, 1, 'Chorba Frik aux Légumes du Terroir', 'Soupe nourrissante à base de blé vert concassé (frik), pois chiches, céleri et concentré de tomate.', 'soup', 15, 40, 'medium', 4,
 '1. Faire revenir l''oignon et le céleri dans l''huile d''olive.\n2. Ajouter le concentré de tomate, les épices et les pois chiches.\n3. Verser 1,5L d''eau et porter à ébullition.\n4. Incorporer le frik rincé et laisser mijoter 25 minutes.\n5. Servir avec du citron frais et de la coriandre.',
 'Frik (blé vert), pois chiches, tomates, céleri, oignon, coriandre, huile d''olive',
 '310 kcal | 12g protéines | 46g glucides | 8g lipides | 9g fibres',
-'Gluten', NULL, 'published'),
+'Gluten', 'Recipes/views/assets/img/recipes/chorba-frik.jpg', 'published'),
 
 (4, 2, 'Couscous aux Légumes & Pois Chiches', 'Version légère et végétarienne du grand classique tunisien, riche en fibres et légumes de saison.', 'traditional', 25, 50, 'medium', 6,
 '1. Préparer le bouillon avec oignon, concentré de tomate, curcuma et huile d''olive.\n2. Ajouter courge, carottes, navets et pois chiches.\n3. Cuire la semoule complète à la vapeur en deux temps.\n4. Beurrer légèrement à l''huile d''olive et arroser de bouillon.\n5. Dresser avec les légumes fondants.',
 'Semoule complète, courge, carottes, pois chiches, navets, oignon, huile d''olive',
 '460 kcal | 15g protéines | 72g glucides | 11g lipides | 12g fibres',
-'Gluten', NULL, 'published'),
+'Gluten', 'Recipes/views/assets/img/recipes/couscous.jpg', 'published'),
 
 (5, 2, 'Bol Énergétique Dattes Deglet Nour & Orge', 'Petit-déjeuner tunisien naturellement sucré à l''orge perlé (dchicha), dattes de Tozeur, miel et amandes.', 'breakfast', 10, 15, 'easy', 2,
 '1. Rincer l''orge perlé et le cuire doucement dans l''eau ou le lait.\n2. Couper les dattes Deglet Nour en dés.\n3. Servir chaud avec les dattes, un filet de miel et des amandes concassées.',
 'Orge perlé, dattes Deglet Nour, lait, miel, amandes',
 '380 kcal | 11g protéines | 62g glucides | 10g lipides | 8g fibres',
-'Gluten, Lactose, Fruits à coque', NULL, 'published'),
+'Gluten, Lactose, Fruits à coque', 'Recipes/views/assets/img/recipes/deglet-nour-bowl.jpg', 'published'),
 
 (6, 1, 'Shakshuka Verte aux Épinards & Œufs', 'Poêlée rapide d''épinards frais, herbes aromatiques et œufs de ferme pour un dîner anti-gaspi.', 'dinner', 10, 15, 'easy', 2,
 '1. Faire revenir l''ail et l''oignon émincés dans l''huile d''olive.\n2. Ajouter les épinards frais et laisser fondre.\n3. Assaisonner au cumin et poivre noir.\n4. Creuser des puits et y casser les œufs.\n5. Couvrir 5 minutes jusqu''à cuisson des blancs.',
 'Épinards, œufs, oignon, ail, huile d''olive, cumin',
 '290 kcal | 17g protéines | 9g glucides | 20g lipides | 4g fibres',
-'Œufs', NULL, 'published');
+'Œufs', 'Recipes/views/assets/img/recipes/green-shakshuka.jpg', 'published');
 
 -- 4. Recipe Ingredients
 INSERT INTO `recipe_ingredients` (`recipe_id`, `ingredient_name`, `quantity`, `unit`) VALUES
@@ -404,13 +404,13 @@ INSERT INTO `producers` (`id`, `user_id`, `business_name`, `description`, `phone
 
 -- 6. Local Products (includes seasonal products via is_seasonal + season + harvest_region)
 INSERT INTO `local_products` (`id`, `producer_id`, `name`, `description`, `category`, `price`, `quantity`, `unit`, `image`, `is_seasonal`, `season`, `harvest_region`, `availability_status`) VALUES
-(1, 1, 'Huile d''Olive Extra Vierge AOP Téboursouk', 'Pressée à froid à partir d''olives Chetoui récoltées à la main, riche en polyphénols.', 'oils', 24.50, 45.00, 'bottle', NULL, 1, 'winter', 'Béja', 'available'),
-(2, 1, 'Orge Perlé de Béja (Dchicha)', 'Céréale ancestrale du Nord-Ouest tunisien, indice glycémique bas et riche en fibres.', 'cereals', 4.20, 80.00, 'kg', NULL, 0, 'all_year', 'Béja', 'available'),
-(3, 1, 'Miel Sauvage de Romarin & Thym', 'Miel pur de montagne récolté dans la dorsale tunisienne sans additifs.', 'honey', 32.00, 12.00, 'jar', NULL, 1, 'spring', 'Siliana', 'low_stock'),
-(4, 2, 'Harissa Artisanale de Nabeul', 'Piments Baklouti séchés au soleil et broyés à la meule avec ail et coriandre.', 'spices', 6.80, 60.00, 'jar', NULL, 1, 'summer', 'Nabeul', 'available'),
-(5, 2, 'Eau de Fleur d''Oranger (Zahr)', 'Distillation artisanale à la vapeur de fleurs de bigaradiers du Cap Bon.', 'artisanal', 8.50, 35.00, 'bottle', NULL, 1, 'spring', 'Cap Bon', 'available'),
-(6, 2, 'Oranges Maltaises Bio', 'Oranges juteuses et parfumées cueillies à maturité dans les vergers de Nabeul.', 'fruits', 3.40, 120.00, 'kg', NULL, 1, 'winter', 'Nabeul', 'available'),
-(7, 2, 'Poivrons Verts de Plein Champ', 'Poivrons frais croquants parfaits pour la salade méchouia et la cuisine méditerranéenne.', 'vegetables', 2.90, 50.00, 'kg', NULL, 1, 'summer', 'Nabeul', 'available');
+(1, 1, 'Huile d''Olive Extra Vierge AOP Téboursouk', 'Pressée à froid à partir d''olives Chetoui récoltées à la main, riche en polyphénols.', 'oils', 24.50, 45.00, 'bottle', 'Products/views/assets/img/products/olive-oil.jpg', 1, 'winter', 'Béja', 'available'),
+(2, 1, 'Orge Perlé de Béja (Dchicha)', 'Céréale ancestrale du Nord-Ouest tunisien, indice glycémique bas et riche en fibres.', 'cereals', 4.20, 80.00, 'kg', 'Products/views/assets/img/products/pearl-barley.jpg', 0, 'all_year', 'Béja', 'available'),
+(3, 1, 'Miel Sauvage de Romarin & Thym', 'Miel pur de montagne récolté dans la dorsale tunisienne sans additifs.', 'honey', 32.00, 12.00, 'jar', 'Products/views/assets/img/products/wild-honey.jpg', 1, 'spring', 'Siliana', 'low_stock'),
+(4, 2, 'Harissa Artisanale de Nabeul', 'Piments Baklouti séchés au soleil et broyés à la meule avec ail et coriandre.', 'spices', 6.80, 60.00, 'jar', 'Products/views/assets/img/products/harissa.jpg', 1, 'summer', 'Nabeul', 'available'),
+(5, 2, 'Eau de Fleur d''Oranger (Zahr)', 'Distillation artisanale à la vapeur de fleurs de bigaradiers du Cap Bon.', 'artisanal', 8.50, 35.00, 'bottle', 'Products/views/assets/img/products/orange-blossom-water.jpg', 1, 'spring', 'Cap Bon', 'available'),
+(6, 2, 'Oranges Maltaises Bio', 'Oranges juteuses et parfumées cueillies à maturité dans les vergers de Nabeul.', 'fruits', 3.40, 120.00, 'kg', 'Products/views/assets/img/products/maltese-oranges.jpg', 1, 'winter', 'Nabeul', 'available'),
+(7, 2, 'Poivrons Verts de Plein Champ', 'Poivrons frais croquants parfaits pour la salade méchouia et la cuisine méditerranéenne.', 'vegetables', 2.90, 50.00, 'kg', 'Products/views/assets/img/products/green-peppers.jpg', 1, 'summer', 'Nabeul', 'available');
 
 -- 7. Inventory Items
 INSERT INTO `inventory_items` (`id`, `user_id`, `name`, `category`, `quantity`, `unit`, `expiration_date`, `purchase_date`, `notes`) VALUES

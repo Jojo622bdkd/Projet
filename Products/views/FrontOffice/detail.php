@@ -26,7 +26,7 @@ require NUTRITUNSI_MODULE_DIR . '/views/partials/navbar.php';
         <div class="grid grid-2">
             <div class="card">
                 <div class="card-media" style="height:360px;">
-                    <?php if ($img = mediaUrl($product['image'])): ?>
+                    <?php if ($img = productImageUrl($product)): ?>
                         <img src="<?= e($img) ?>" alt="<?= e($product['name']) ?>">
                     <?php else: ?>
                         <span style="font-size:5rem;">🌾</span>

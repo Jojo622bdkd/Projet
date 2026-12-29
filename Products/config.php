@@ -170,6 +170,22 @@ function baseUrl(string $path = ''): string {
             }
         }
 
+        // REQUEST_URI fallback for Apache aliases/rewrite rules where SCRIPT_NAME
+        // may omit the public subfolder (for example /00d/nutritunsi).
+        if ($base === '') {
+            $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+            if (is_string($requestPath) && $requestPath !== '') {
+                $requestPath = str_replace('\\', '/', $requestPath);
+                foreach ($allModules as $mod) {
+                    $pos = strpos($requestPath, '/' . $mod . '/');
+                    if ($pos !== false) {
+                        $base = substr($requestPath, 0, $pos);
+                        break;
+                    }
+                }
+            }
+        }
+
         // Filesystem fallback for non-standard entry points where SCRIPT_NAME is unavailable.
         if ($base === '') {
             $docRoot = rtrim(str_replace('\\', '/', realpath($_SERVER['DOCUMENT_ROOT'] ?? '') ?: ''), '/');
@@ -557,6 +573,37 @@ function mediaUrl(?string $storedPath): ?string {
     $localFull = NUTRITUNSI_MODULE_DIR . '/views/assets/' . $clean;
     if (is_file($localFull)) {
         return assetUrl($clean);
+    }
+    return null;
+}
+
+/**
+ * Resolve a local product image URL:
+ *  1) Preserves and returns any valid uploaded/stored image.
+ *  2) Falls back automatically to a realistic category-based local image.
+ */
+function productImageUrl(array $product): ?string {
+    $uploaded = mediaUrl($product['image'] ?? null);
+    if ($uploaded !== null) {
+        return $uploaded;
+    }
+
+    $category = strtolower(trim((string)($product['category'] ?? 'other')));
+    $fallbacks = [
+        'oils'       => 'olive-oil.jpg',
+        'cereals'    => 'pearl-barley.jpg',
+        'honey'      => 'wild-honey.jpg',
+        'spices'     => 'harissa.jpg',
+        'artisanal'  => 'orange-blossom-water.jpg',
+        'fruits'     => 'maltese-oranges.jpg',
+        'vegetables' => 'green-peppers.jpg',
+        'other'      => 'fallback-other.jpg',
+    ];
+
+    $file = $fallbacks[$category] ?? $fallbacks['other'];
+    $relativePath = 'Products/views/assets/img/products/' . $file;
+    if (is_file(NUTRITUNSI_ROOT . '/' . $relativePath)) {
+        return baseUrl($relativePath);
     }
     return null;
 }

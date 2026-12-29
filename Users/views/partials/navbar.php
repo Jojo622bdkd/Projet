@@ -6,9 +6,8 @@ $registerUrl = moduleUrl('Users', 'views/FrontOffice/register.php');
 ?>
 <header class="navbar">
     <div class="container navbar-inner">
-        <a href="<?= e(moduleUrl('Users', 'views/FrontOffice/index.php')) ?>" class="brand">
-            <span class="brand-mark">👤</span>
-            <span><?= e(t('app_name')) ?></span>
+        <a href="<?= e(moduleUrl('Users', 'views/FrontOffice/index.php')) ?>" class="brand" aria-label="<?= e(t('app_name')) ?>">
+            <img src="<?= e(assetUrl('img/logo.png')) ?>" alt="<?= e(t('app_name')) ?>" class="brand-logo">
         </a>
 
         <nav>

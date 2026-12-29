@@ -170,6 +170,22 @@ function baseUrl(string $path = ''): string {
             }
         }
 
+        // REQUEST_URI fallback for Apache aliases/rewrite rules where SCRIPT_NAME
+        // may omit the public subfolder (for example /00d/nutritunsi).
+        if ($base === '') {
+            $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+            if (is_string($requestPath) && $requestPath !== '') {
+                $requestPath = str_replace('\\', '/', $requestPath);
+                foreach ($allModules as $mod) {
+                    $pos = strpos($requestPath, '/' . $mod . '/');
+                    if ($pos !== false) {
+                        $base = substr($requestPath, 0, $pos);
+                        break;
+                    }
+                }
+            }
+        }
+
         // Filesystem fallback for non-standard entry points where SCRIPT_NAME is unavailable.
         if ($base === '') {
             $docRoot = rtrim(str_replace('\\', '/', realpath($_SERVER['DOCUMENT_ROOT'] ?? '') ?: ''), '/');

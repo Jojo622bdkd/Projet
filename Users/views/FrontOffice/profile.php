@@ -14,10 +14,20 @@ require NUTRITUNSI_MODULE_DIR . '/views/partials/navbar.php';
 ?>
 <main class="page-main">
     <div class="container">
-        <div class="page-header">
+        <div class="profile-header-card">
+            <div class="profile-avatar-lg">
+                <?php if ($pImg = mediaUrl($profile['profile_image'] ?? null)): ?>
+                    <img src="<?= e($pImg) ?>" alt="<?= e($profile['full_name']) ?>">
+                <?php else: ?>
+                    <?= e(mb_strtoupper(mb_substr($profile['full_name'], 0, 1))) ?>
+                <?php endif; ?>
+            </div>
             <div>
-                <h1><?= e(t('profile_title')) ?></h1>
-                <p><span class="badge badge-green"><?= e(tRole($profile['role_name'])) ?></span> &nbsp; <?= e($profile['email']) ?></p>
+                <h1 style="font-size:clamp(1.45rem,2.4vw,1.9rem);margin-bottom:6px;"><?= e($profile['full_name']) ?></h1>
+                <div class="flex-gap">
+                    <span class="badge badge-green"><?= e(tRole($profile['role_name'])) ?></span>
+                    <span class="text-muted" style="font-size:0.9rem;"><?= e($profile['email']) ?></span>
+                </div>
             </div>
         </div>
 
@@ -25,7 +35,8 @@ require NUTRITUNSI_MODULE_DIR . '/views/partials/navbar.php';
 
         <div class="grid grid-2">
             <div class="form-card">
-                <h3 class="mb-2"><?= e(t('profile_update_info')) ?></h3>
+                <h3 style="margin-bottom:4px;"><?= e(t('profile_update_info')) ?></h3>
+                <p class="mb-2" style="font-size:0.88rem;"><?= e(t('profile_subtitle')) ?></p>
                 <form method="post" enctype="multipart/form-data">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="update_profile">
@@ -52,7 +63,8 @@ require NUTRITUNSI_MODULE_DIR . '/views/partials/navbar.php';
             </div>
 
             <div class="form-card">
-                <h3 class="mb-2"><?= e(t('profile_change_password')) ?></h3>
+                <h3 style="margin-bottom:4px;"><?= e(t('profile_change_password')) ?></h3>
+                <p class="mb-2" style="font-size:0.88rem;"><?= e(t('profile_security_sub')) ?></p>
                 <form method="post">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="change_password">

@@ -14,6 +14,11 @@ $dir = textDir();
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= e(assetUrl('css/main.css')) ?>">
+    <?php
+    // Version the stylesheet so browsers cannot keep an older design after project updates.
+    $cssFile = NUTRITUNSI_MODULE_DIR . '/views/assets/css/main.css';
+    $cssVersion = is_file($cssFile) ? (string) filemtime($cssFile) : (string) time();
+    ?>
+    <link rel="stylesheet" href="<?= e(assetUrl('css/main.css') . '?v=' . rawurlencode($cssVersion)) ?>">
 </head>
 <body>

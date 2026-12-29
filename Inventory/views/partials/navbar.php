@@ -8,8 +8,8 @@ $registerUrl = moduleUrl('Users', 'views/FrontOffice/register.php', ($validNext 
 <header class="navbar">
     <div class="container navbar-inner">
         <a href="<?= e(moduleUrl('Inventory', 'views/FrontOffice/index.php')) ?>" class="brand">
-            <span class="brand-mark">🥫</span>
-            <span><?= e(t('app_name')) ?> <span style="font-size:0.78rem;font-weight:600;color:var(--secondary);margin-inline-start:4px;">· <?= e(t('nav_inventory')) ?></span></span>
+            <img src="<?= e(assetUrl('img/logo.png')) ?>" alt="<?= e(t('app_name')) ?>" class="brand-logo">
+            <span style="font-size:0.78rem;font-weight:600;color:var(--secondary);margin-inline-start:4px;">· <?= e(t('nav_inventory')) ?></span>
         </a>
 
         <nav>

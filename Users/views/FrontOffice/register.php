@@ -37,6 +37,7 @@ require NUTRITUNSI_MODULE_DIR . '/views/partials/navbar.php';
 <main class="auth-wrapper">
     <div class="auth-card wide">
         <div class="text-center mb-3">
+            <img src="<?= e(assetUrl('img/logo.png')) ?>" alt="<?= e(t('app_name')) ?>" class="brand-logo brand-logo-lg">
             <h2 style="margin-bottom:6px;"><?= e(t('auth_register_title')) ?></h2>
             <p><?= e(t('auth_register_sub')) ?></p>
         </div>

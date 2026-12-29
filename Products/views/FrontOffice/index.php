@@ -69,8 +69,8 @@ require NUTRITUNSI_MODULE_DIR . '/views/partials/navbar.php';
                 <?php foreach ($data['products'] as $p): ?>
                     <article class="card card-hover">
                         <div class="card-media">
-                            <?php if ($img = mediaUrl($p['image'])): ?>
-                                <img src="<?= e($img) ?>" alt="<?= e($p['name']) ?>">
+                            <?php if ($img = productImageUrl($p)): ?>
+                                <img src="<?= e($img) ?>" alt="<?= e($p['name']) ?>" loading="lazy">
                             <?php else: ?>
                                 🌾
                             <?php endif; ?>

@@ -3,8 +3,8 @@
         <div class="footer-grid">
             <div>
                 <div class="brand" style="color:#fff;margin-bottom:10px;">
-                    <span class="brand-mark">🥫</span>
-                    <span><?= e(t('app_name')) ?> · <?= e(t('nav_inventory')) ?></span>
+                    <span class="brand-logo-wrap"><img src="<?= e(assetUrl('img/logo.png')) ?>" alt="<?= e(t('app_name')) ?>" class="brand-logo"></span>
+                    <span style="font-size:0.86rem;font-weight:600;opacity:0.88;">· <?= e(t('nav_inventory')) ?></span>
                 </div>
                 <p style="color:rgba(255,255,255,0.75);font-size:0.9rem;"><?= e(t('footer_desc')) ?></p>
             </div>
@@ -27,6 +27,11 @@
         </div>
     </div>
 </footer>
-<script src="<?= e(assetUrl('js/app.js')) ?>"></script>
+<?php
+    // Keep shared UI interactions in sync with the current module assets.
+    $jsFile = NUTRITUNSI_MODULE_DIR . '/views/assets/js/app.js';
+    $jsVersion = is_file($jsFile) ? (string) filemtime($jsFile) : (string) time();
+    ?>
+    <script src="<?= e(assetUrl('js/app.js') . '?v=' . rawurlencode($jsVersion)) ?>" defer></script>
 </body>
 </html>

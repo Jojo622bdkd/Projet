@@ -5,8 +5,7 @@ $user = currentUser();
 <div class="admin-shell">
     <aside class="admin-sidebar">
         <a href="<?= e(moduleUrl('Meal_Planner', 'views/BackOffice/index.php')) ?>" class="admin-brand">
-            <span class="brand-mark">📅</span>
-            <span><?= e(t('app_name')) ?></span>
+            <span class="brand-logo-wrap"><img src="<?= e(assetUrl('img/logo.png')) ?>" alt="<?= e(t('app_name')) ?>" class="brand-logo"></span>
             <span class="badge">Admin</span>
         </a>
 

@@ -59,27 +59,32 @@ require NUTRITUNSI_MODULE_DIR . '/views/partials/navbar.php';
         <?php else: ?>
             <div class="grid grid-3">
                 <?php foreach ($data['recipes'] as $r): ?>
-                    <article class="card card-hover">
-                        <div class="card-media">
+                    <article class="card card-hover recipe-card">
+                        <a href="<?= e(moduleUrl('Recipes', 'views/FrontOffice/detail.php', ['id' => (int)$r['id']])) ?>" class="card-media">
                             <?php if ($img = mediaUrl($r['image'])): ?>
-                                <img src="<?= e($img) ?>" alt="<?= e($r['title']) ?>">
+                                <img src="<?= e($img) ?>" alt="<?= e($r['title']) ?>" loading="lazy">
                             <?php else: ?>
                                 🍲
                             <?php endif; ?>
-                            <span class="badge badge-green card-media-badge"><?= e(tCategory($r['category'])) ?></span>
-                        </div>
+                            <div class="recipe-card-meta-badges">
+                                <span class="badge"><?= e(tCategory($r['category'])) ?></span>
+                                <span class="badge badge-diff"><?= e(tDifficulty($r['difficulty'])) ?></span>
+                            </div>
+                        </a>
                         <div class="card-body">
-                            <h3 style="margin-bottom:6px;"><?= e($r['title']) ?></h3>
-                            <p style="font-size:0.9rem;"><?= e(mb_strimwidth($r['description'], 0, 110, '...')) ?></p>
+                            <h3 style="margin-bottom:8px;">
+                                <a href="<?= e(moduleUrl('Recipes', 'views/FrontOffice/detail.php', ['id' => (int)$r['id']])) ?>"><?= e($r['title']) ?></a>
+                            </h3>
+                            <p style="font-size:0.9rem;"><?= e(mb_strimwidth($r['description'], 0, 115, '...')) ?></p>
                             <div class="meta-row">
                                 <span>⏱ <?= (int)$r['preparation_time'] + (int)$r['cooking_time'] ?> <?= e(t('minutes_short')) ?></span>
-                                <span>📊 <?= e(tDifficulty($r['difficulty'])) ?></span>
-                                <span>🍽 <?= (int)$r['servings'] ?></span>
+                                <span>🍽 <?= (int)$r['servings'] ?> <?= e(t('servings')) ?></span>
+                                <span>🥕 <?= (int)$r['ingredient_count'] ?></span>
                             </div>
                         </div>
                         <div class="card-footer">
                             <span style="font-size:0.82rem;color:var(--text-muted);"><?= e($r['author_name']) ?></span>
-                            <a href="<?= e(moduleUrl('Recipes', 'views/FrontOffice/detail.php', ['id' => (int)$r['id']])) ?>" class="btn btn-outline btn-sm"><?= e(t('details')) ?></a>
+                            <a href="<?= e(moduleUrl('Recipes', 'views/FrontOffice/detail.php', ['id' => (int)$r['id']])) ?>" class="btn btn-primary btn-sm"><?= e(t('home_view_recipe')) ?></a>
                         </div>
                     </article>
                 <?php endforeach; ?>
