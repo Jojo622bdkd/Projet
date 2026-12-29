@@ -1,12 +1,15 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/Producer.php';
+require_once __DIR__ . '/LocalProduct.php';
+
 final class ProductModel {
     private PDO $pdo;
 
-    public const CATEGORIES = ['oils', 'cereals', 'honey', 'spices', 'artisanal', 'fruits', 'vegetables', 'other'];
-    public const SEASONS = ['all_year', 'spring', 'summer', 'autumn', 'winter'];
-    public const STATUSES = ['available', 'low_stock', 'out_of_stock'];
+    public const CATEGORIES = LocalProduct::CATEGORIES;
+    public const SEASONS = LocalProduct::SEASONS;
+    public const STATUSES = LocalProduct::STATUSES;
 
     public function __construct() {
         $this->pdo = db();
@@ -43,7 +46,16 @@ final class ProductModel {
         $sql .= ' ORDER BY lp.created_at DESC';
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll();
+
+        return array_map(static function (array $row): array {
+            $entity = LocalProduct::fromArray($row);
+            return array_merge($entity->toArray(), [
+                'business_name'    => $row['business_name'],
+                'producer_city'    => $row['producer_city'],
+                'producer_user_id' => (int)$row['producer_user_id'],
+            ]);
+        }, $rows);
     }
 
     public function findProduct(int $id): ?array {
@@ -56,7 +68,18 @@ final class ProductModel {
         );
         $stmt->execute([$id]);
         $row = $stmt->fetch();
-        return $row ?: null;
+        if (!$row) {
+            return null;
+        }
+        $entity = LocalProduct::fromArray($row);
+        return array_merge($entity->toArray(), [
+            'business_name'    => $row['business_name'],
+            'producer_desc'    => $row['producer_desc'],
+            'producer_phone'   => $row['producer_phone'],
+            'producer_address' => $row['producer_address'],
+            'producer_city'    => $row['producer_city'],
+            'producer_user_id' => (int)$row['producer_user_id'],
+        ]);
     }
 
     public function getProducers(bool $activeOnly = true): array {
@@ -68,14 +91,23 @@ final class ProductModel {
             $sql .= ' WHERE pr.status = "active"';
         }
         $sql .= ' ORDER BY pr.created_at DESC';
-        return $this->pdo->query($sql)->fetchAll();
+        $rows = $this->pdo->query($sql)->fetchAll();
+
+        return array_map(static function (array $row): array {
+            $entity = Producer::fromArray($row);
+            return array_merge($entity->toArray(), [
+                'full_name'     => $row['full_name'],
+                'email'         => $row['email'],
+                'product_count' => (int)$row['product_count'],
+            ]);
+        }, $rows);
     }
 
     public function findProducerByUserId(int $userId): ?array {
         $stmt = $this->pdo->prepare('SELECT * FROM producers WHERE user_id = ? LIMIT 1');
         $stmt->execute([$userId]);
         $row = $stmt->fetch();
-        return $row ?: null;
+        return $row ? Producer::fromArray($row)->toArray() : null;
     }
 
     public function ensureProducerProfile(int $userId): array {
@@ -84,34 +116,44 @@ final class ProductModel {
             return $existing;
         }
         $user = currentUser();
+        $producer = new Producer(
+            userId: $userId,
+            businessName: (string)($user['full_name'] ?? 'Producer'),
+            description: '',
+            phone: $user['phone'] ?? null,
+            address: $user['address'] ?? null,
+            city: 'Tunis',
+            status: 'active'
+        );
         $stmt = $this->pdo->prepare(
             'INSERT INTO producers (user_id, business_name, description, phone, address, city, status)
              VALUES (?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
-            $userId,
-            $user['full_name'] ?? 'Producer',
-            '',
-            $user['phone'] ?? null,
-            $user['address'] ?? null,
-            'Tunis',
-            'active',
+            $producer->getUserId(),
+            $producer->getBusinessName(),
+            $producer->getDescription() ?? '',
+            $producer->getPhone(),
+            $producer->getAddress(),
+            $producer->getCity(),
+            $producer->getStatus(),
         ]);
         return $this->findProducerByUserId($userId);
     }
 
     public function updateProducer(int $id, array $data): bool {
+        $producer = Producer::fromArray($data);
         $fields = ['business_name = ?', 'description = ?', 'phone = ?', 'address = ?', 'city = ?'];
         $params = [
-            $data['business_name'],
-            $data['description'] !== '' ? $data['description'] : null,
-            $data['phone'] !== '' ? $data['phone'] : null,
-            $data['address'] !== '' ? $data['address'] : null,
-            $data['city'],
+            $producer->getBusinessName(),
+            $producer->getDescription(),
+            $producer->getPhone(),
+            $producer->getAddress(),
+            $producer->getCity(),
         ];
-        if (!empty($data['profile_image'])) {
+        if ($producer->getProfileImage() !== null) {
             $fields[] = 'profile_image = ?';
-            $params[] = $data['profile_image'];
+            $params[] = $producer->getProfileImage();
         }
         $params[] = $id;
         $stmt = $this->pdo->prepare('UPDATE producers SET ' . implode(', ', $fields) . ' WHERE id = ?');
@@ -119,48 +161,50 @@ final class ProductModel {
     }
 
     public function createProduct(array $data): int {
+        $product = LocalProduct::fromArray($data);
         $stmt = $this->pdo->prepare(
             'INSERT INTO local_products
              (producer_id, name, description, category, price, quantity, unit, image, is_seasonal, season, harvest_region, availability_status)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
-            (int)$data['producer_id'],
-            $data['name'],
-            $data['description'] !== '' ? $data['description'] : null,
-            $data['category'],
-            (float)$data['price'],
-            (float)$data['quantity'],
-            $data['unit'],
-            $data['image'] ?? null,
-            !empty($data['is_seasonal']) ? 1 : 0,
-            $data['season'],
-            $data['harvest_region'] !== '' ? $data['harvest_region'] : null,
-            $data['availability_status'],
+            $product->getProducerId(),
+            $product->getName(),
+            $product->getDescription(),
+            $product->getCategory(),
+            $product->getPrice(),
+            $product->getQuantity(),
+            $product->getUnit(),
+            $product->getImage(),
+            $product->isSeasonal() ? 1 : 0,
+            $product->getSeason(),
+            $product->getHarvestRegion(),
+            $product->getAvailabilityStatus(),
         ]);
         return (int)$this->pdo->lastInsertId();
     }
 
     public function updateProduct(int $id, array $data): bool {
+        $product = LocalProduct::fromArray($data);
         $fields = [
             'name = ?', 'description = ?', 'category = ?', 'price = ?', 'quantity = ?', 'unit = ?',
             'is_seasonal = ?', 'season = ?', 'harvest_region = ?', 'availability_status = ?'
         ];
         $params = [
-            $data['name'],
-            $data['description'] !== '' ? $data['description'] : null,
-            $data['category'],
-            (float)$data['price'],
-            (float)$data['quantity'],
-            $data['unit'],
-            !empty($data['is_seasonal']) ? 1 : 0,
-            $data['season'],
-            $data['harvest_region'] !== '' ? $data['harvest_region'] : null,
-            $data['availability_status'],
+            $product->getName(),
+            $product->getDescription(),
+            $product->getCategory(),
+            $product->getPrice(),
+            $product->getQuantity(),
+            $product->getUnit(),
+            $product->isSeasonal() ? 1 : 0,
+            $product->getSeason(),
+            $product->getHarvestRegion(),
+            $product->getAvailabilityStatus(),
         ];
-        if (!empty($data['image'])) {
+        if ($product->getImage() !== null) {
             $fields[] = 'image = ?';
-            $params[] = $data['image'];
+            $params[] = $product->getImage();
         }
         $params[] = $id;
         $stmt = $this->pdo->prepare('UPDATE local_products SET ' . implode(', ', $fields) . ' WHERE id = ?');

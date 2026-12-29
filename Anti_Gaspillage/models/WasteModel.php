@@ -1,11 +1,14 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/WasteOffer.php';
+require_once __DIR__ . '/WasteReservation.php';
+
 final class WasteModel {
     private PDO $pdo;
 
-    public const CATEGORIES = ['vegetables', 'fruits', 'bakery', 'dairy_eggs', 'grocery', 'other'];
-    public const OFFER_STATUSES = ['available', 'reserved_out', 'expired', 'inactive'];
+    public const CATEGORIES = WasteOffer::CATEGORIES;
+    public const OFFER_STATUSES = WasteOffer::STATUSES;
 
     public function __construct() {
         $this->pdo = db();
@@ -42,7 +45,12 @@ final class WasteModel {
         $sql .= ' ORDER BY wo.pickup_date ASC, wo.created_at DESC';
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll();
+
+        return array_map(static function (array $row): array {
+            $entity = WasteOffer::fromArray($row);
+            return array_merge($entity->toArray(), ['merchant_name' => $row['merchant_name']]);
+        }, $rows);
     }
 
     public function getCities(): array {
@@ -58,12 +66,21 @@ final class WasteModel {
         );
         $stmt->execute([$id]);
         $row = $stmt->fetch();
-        return $row ?: null;
+        if (!$row) {
+            return null;
+        }
+        $entity = WasteOffer::fromArray($row);
+        return array_merge($entity->toArray(), [
+            'merchant_name'  => $row['merchant_name'],
+            'merchant_phone' => $row['merchant_phone'],
+        ]);
     }
 
     public function createOffer(array $data): int {
-        $qty = max(0, (int)$data['quantity_available']);
-        $status = $qty === 0 ? 'reserved_out' : ($data['status'] ?? 'available');
+        $offer = WasteOffer::fromArray($data);
+        $qty = $offer->getQuantityAvailable();
+        $status = $qty === 0 ? 'reserved_out' : $offer->getStatus();
+
         $stmt = $this->pdo->prepare(
             'INSERT INTO waste_offers
              (merchant_id, title, description, store_name, address, city, category,
@@ -71,28 +88,29 @@ final class WasteModel {
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
-            (int)$data['merchant_id'],
-            $data['title'],
-            $data['description'] !== '' ? $data['description'] : null,
-            $data['store_name'],
-            $data['address'],
-            $data['city'],
-            $data['category'],
-            max(0, (float)$data['original_price']),
-            max(0, (float)$data['discounted_price']),
+            $offer->getMerchantId(),
+            $offer->getTitle(),
+            $offer->getDescription(),
+            $offer->getStoreName(),
+            $offer->getAddress(),
+            $offer->getCity(),
+            $offer->getCategory(),
+            $offer->getOriginalPrice(),
+            $offer->getDiscountedPrice(),
             $qty,
-            $data['pickup_time_start'],
-            $data['pickup_time_end'],
-            $data['pickup_date'],
-            $data['image'] ?? null,
+            $offer->getPickupTimeStart(),
+            $offer->getPickupTimeEnd(),
+            $offer->getPickupDate(),
+            $offer->getImage(),
             $status,
         ]);
         return (int)$this->pdo->lastInsertId();
     }
 
     public function updateOffer(int $id, array $data): bool {
-        $qty = max(0, (int)$data['quantity_available']);
-        $status = $data['status'] ?? 'available';
+        $offer = WasteOffer::fromArray($data);
+        $qty = $offer->getQuantityAvailable();
+        $status = $offer->getStatus();
         if ($qty === 0 && $status === 'available') {
             $status = 'reserved_out';
         } elseif ($qty > 0 && $status === 'reserved_out') {
@@ -105,23 +123,23 @@ final class WasteModel {
             'pickup_time_start = ?', 'pickup_time_end = ?', 'pickup_date = ?', 'status = ?'
         ];
         $params = [
-            $data['title'],
-            $data['description'] !== '' ? $data['description'] : null,
-            $data['store_name'],
-            $data['address'],
-            $data['city'],
-            $data['category'],
-            max(0, (float)$data['original_price']),
-            max(0, (float)$data['discounted_price']),
+            $offer->getTitle(),
+            $offer->getDescription(),
+            $offer->getStoreName(),
+            $offer->getAddress(),
+            $offer->getCity(),
+            $offer->getCategory(),
+            $offer->getOriginalPrice(),
+            $offer->getDiscountedPrice(),
             $qty,
-            $data['pickup_time_start'],
-            $data['pickup_time_end'],
-            $data['pickup_date'],
+            $offer->getPickupTimeStart(),
+            $offer->getPickupTimeEnd(),
+            $offer->getPickupDate(),
             $status,
         ];
-        if (!empty($data['image'])) {
+        if ($offer->getImage() !== null) {
             $fields[] = 'image = ?';
-            $params[] = $data['image'];
+            $params[] = $offer->getImage();
         }
         $params[] = $id;
         $stmt = $this->pdo->prepare('UPDATE waste_offers SET ' . implode(', ', $fields) . ' WHERE id = ?');
@@ -157,11 +175,22 @@ final class WasteModel {
             $upd = $this->pdo->prepare('UPDATE waste_offers SET quantity_available = ?, status = ? WHERE id = ?');
             $upd->execute([$newQty, $newStatus, $offerId]);
 
+            $reservation = new WasteReservation(
+                offerId: $offerId,
+                userId: $userId,
+                quantity: $quantity,
+                reservationStatus: 'confirmed'
+            );
             $ins = $this->pdo->prepare(
                 'INSERT INTO waste_reservations (offer_id, user_id, quantity, reservation_status, reservation_date)
-                 VALUES (?, ?, ?, "confirmed", NOW())'
+                 VALUES (?, ?, ?, ?, NOW())'
             );
-            $ins->execute([$offerId, $userId, $quantity]);
+            $ins->execute([
+                $reservation->getOfferId(),
+                $reservation->getUserId(),
+                $reservation->getQuantity(),
+                $reservation->getReservationStatus(),
+            ]);
 
             $this->pdo->commit();
             return true;
@@ -186,11 +215,16 @@ final class WasteModel {
             $stmt->execute([$reservationId]);
             $res = $stmt->fetch();
 
-            if (!$res || $res['reservation_status'] === 'cancelled' || $res['reservation_status'] === 'picked_up') {
+            if (!$res) {
                 $this->pdo->rollBack();
                 return false;
             }
-            if ($onlyUserId !== null && (int)$res['user_id'] !== $onlyUserId && (int)$res['merchant_id'] !== $onlyUserId) {
+            $reservation = WasteReservation::fromArray($res);
+            if (!$reservation->canCancel()) {
+                $this->pdo->rollBack();
+                return false;
+            }
+            if ($onlyUserId !== null && $reservation->getUserId() !== $onlyUserId && (int)$res['merchant_id'] !== $onlyUserId) {
                 $this->pdo->rollBack();
                 return false;
             }
@@ -204,7 +238,7 @@ final class WasteModel {
                      status = CASE WHEN status = "reserved_out" THEN "available" ELSE status END
                  WHERE id = ?'
             );
-            $updOffer->execute([(int)$res['quantity'], (int)$res['offer_id']]);
+            $updOffer->execute([$reservation->getQuantity(), $reservation->getOfferId()]);
 
             $this->pdo->commit();
             return true;
@@ -239,7 +273,20 @@ final class WasteModel {
              ORDER BY wr.reservation_date DESC'
         );
         $stmt->execute([$userId]);
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll();
+
+        return array_map(static function (array $row): array {
+            $entity = WasteReservation::fromArray($row);
+            return array_merge($entity->toArray(), [
+                'title'             => $row['title'],
+                'store_name'        => $row['store_name'],
+                'city'              => $row['city'],
+                'discounted_price'  => $row['discounted_price'],
+                'pickup_date'       => $row['pickup_date'],
+                'pickup_time_start' => $row['pickup_time_start'],
+                'pickup_time_end'   => $row['pickup_time_end'],
+            ]);
+        }, $rows);
     }
 
     public function getReservationsForMerchant(?int $merchantId = null): array {
@@ -256,15 +303,23 @@ final class WasteModel {
         $sql .= ' ORDER BY wr.reservation_date DESC';
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll();
+
+        return array_map(static function (array $row): array {
+            $entity = WasteReservation::fromArray($row);
+            return array_merge($entity->toArray(), [
+                'title'            => $row['title'],
+                'store_name'       => $row['store_name'],
+                'city'             => $row['city'],
+                'discounted_price' => $row['discounted_price'],
+                'merchant_id'      => (int)$row['merchant_id'],
+                'customer_name'    => $row['customer_name'],
+                'customer_email'   => $row['customer_email'],
+            ]);
+        }, $rows);
     }
 
     public static function discountPercent(float|string $orig, float|string $disc): int {
-        $o = (float)$orig;
-        $d = (float)$disc;
-        if ($o <= 0 || $d >= $o) {
-            return 0;
-        }
-        return (int)round((($o - $d) / $o) * 100);
+        return WasteOffer::computeDiscountPercent($orig, $disc);
     }
 }

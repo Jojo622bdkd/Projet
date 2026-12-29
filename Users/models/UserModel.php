@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/Role.php';
+require_once __DIR__ . '/User.php';
+
 final class UserModel {
     private PDO $pdo;
 
@@ -12,16 +15,18 @@ final class UserModel {
         if ($publicOnly) {
             $stmt = $this->pdo->prepare('SELECT id, name, description FROM roles WHERE name IN (?, ?) ORDER BY id ASC');
             $stmt->execute([ROLE_USER, ROLE_PRODUCER]);
-            return $stmt->fetchAll();
+            $rows = $stmt->fetchAll();
+        } else {
+            $rows = $this->pdo->query('SELECT id, name, description FROM roles ORDER BY id ASC')->fetchAll();
         }
-        return $this->pdo->query('SELECT id, name, description FROM roles ORDER BY id ASC')->fetchAll();
+        return array_map(fn(array $row): array => Role::fromArray($row)->toArray(), $rows);
     }
 
     public function getRoleById(int $id): ?array {
         $stmt = $this->pdo->prepare('SELECT id, name, description FROM roles WHERE id = ? LIMIT 1');
         $stmt->execute([$id]);
         $row = $stmt->fetch();
-        return $row ?: null;
+        return $row ? Role::fromArray($row)->toArray() : null;
     }
 
     public function findByEmail(string $email): ?array {
@@ -33,7 +38,11 @@ final class UserModel {
         );
         $stmt->execute([strtolower(trim($email))]);
         $row = $stmt->fetch();
-        return $row ?: null;
+        if (!$row) {
+            return null;
+        }
+        $entity = User::fromArray($row);
+        return array_merge($entity->toArray(true), ['role_name' => $row['role_name']]);
     }
 
     public function findById(int $id): ?array {
@@ -46,7 +55,11 @@ final class UserModel {
         );
         $stmt->execute([$id]);
         $row = $stmt->fetch();
-        return $row ?: null;
+        if (!$row) {
+            return null;
+        }
+        $entity = User::fromArray($row);
+        return array_merge($entity->toArray(false), ['role_name' => $row['role_name']]);
     }
 
     public function getAll(string $search = '', ?int $roleId = null): array {
@@ -68,23 +81,29 @@ final class UserModel {
         $sql .= ' ORDER BY u.created_at DESC';
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll();
+
+        return array_map(static function (array $row): array {
+            $entity = User::fromArray($row);
+            return array_merge($entity->toArray(false), ['role_name' => $row['role_name']]);
+        }, $rows);
     }
 
     public function create(array $data): int {
+        $user = User::fromArray($data);
         $stmt = $this->pdo->prepare(
             'INSERT INTO users (role_id, full_name, email, password, phone, address, profile_image, status)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
-            (int)$data['role_id'],
-            trim($data['full_name']),
-            strtolower(trim($data['email'])),
-            password_hash($data['password'], PASSWORD_BCRYPT),
-            $data['phone'] !== '' ? trim($data['phone']) : null,
-            $data['address'] !== '' ? trim($data['address']) : null,
-            $data['profile_image'] ?? null,
-            $data['status'] ?? 'active',
+            $user->getRoleId(),
+            $user->getFullName(),
+            $user->getEmail(),
+            password_hash((string)$data['password'], PASSWORD_BCRYPT),
+            $user->getPhone(),
+            $user->getAddress(),
+            $user->getProfileImage(),
+            $user->getStatus(),
         ]);
         $userId = (int)$this->pdo->lastInsertId();
 
@@ -96,11 +115,11 @@ final class UserModel {
             );
             $pStmt->execute([
                 $userId,
-                trim($data['business_name'] ?: $data['full_name']),
+                trim(($data['business_name'] ?? '') !== '' ? $data['business_name'] : $user->getFullName()),
                 '',
-                $data['phone'] !== '' ? trim($data['phone']) : null,
-                $data['address'] !== '' ? trim($data['address']) : null,
-                trim($data['city'] ?: 'Tunis'),
+                $user->getPhone(),
+                $user->getAddress(),
+                trim(($data['city'] ?? '') !== '' ? $data['city'] : 'Tunis'),
                 'active',
             ]);
         }
@@ -109,15 +128,16 @@ final class UserModel {
     }
 
     public function updateProfile(int $id, array $data): bool {
+        $user = User::fromArray($data);
         $fields = ['full_name = ?', 'phone = ?', 'address = ?'];
         $params = [
-            trim($data['full_name']),
-            $data['phone'] !== '' ? trim($data['phone']) : null,
-            $data['address'] !== '' ? trim($data['address']) : null,
+            $user->getFullName(),
+            $user->getPhone(),
+            $user->getAddress(),
         ];
-        if (!empty($data['profile_image'])) {
+        if ($user->getProfileImage() !== null) {
             $fields[] = 'profile_image = ?';
-            $params[] = $data['profile_image'];
+            $params[] = $user->getProfileImage();
         }
         $params[] = $id;
         $stmt = $this->pdo->prepare('UPDATE users SET ' . implode(', ', $fields) . ' WHERE id = ?');
@@ -137,12 +157,9 @@ final class UserModel {
     }
 
     public function adminUpdate(int $id, int $roleId, string $status): bool {
-        $allowedStatus = ['active', 'inactive', 'suspended'];
-        if (!in_array($status, $allowedStatus, true)) {
-            $status = 'active';
-        }
+        $user = (new User(id: $id, roleId: $roleId))->setStatus($status);
         $stmt = $this->pdo->prepare('UPDATE users SET role_id = ?, status = ? WHERE id = ?');
-        return $stmt->execute([$roleId, $status, $id]);
+        return $stmt->execute([$user->getRoleId(), $user->getStatus(), $user->getId()]);
     }
 
     public function delete(int $id): bool {

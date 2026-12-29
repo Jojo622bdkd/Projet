@@ -1,10 +1,13 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/InventoryItem.php';
+require_once __DIR__ . '/PantryRecipeIdea.php';
+
 final class InventoryModel {
     private PDO $pdo;
 
-    public const CATEGORIES = ['vegetables', 'fruits', 'bakery', 'dairy_eggs', 'legumes', 'cereals', 'grocery', 'other'];
+    public const CATEGORIES = InventoryItem::CATEGORIES;
 
     public function __construct() {
         $this->pdo = db();
@@ -23,57 +26,72 @@ final class InventoryModel {
         $sql .= ' ORDER BY (expiration_date IS NULL) ASC, expiration_date ASC, id DESC';
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll();
+
+        return array_map(
+            fn(array $row): array => InventoryItem::fromArray($row)->toArray(),
+            $rows
+        );
     }
 
     public function getAllItems(): array {
-        return $this->pdo->query(
+        $rows = $this->pdo->query(
             'SELECT i.*, u.full_name AS owner_name, u.email AS owner_email
              FROM inventory_items i
              INNER JOIN users u ON u.id = i.user_id
              ORDER BY (i.expiration_date IS NULL) ASC, i.expiration_date ASC'
         )->fetchAll();
+
+        return array_map(static function (array $row): array {
+            $entity = InventoryItem::fromArray($row);
+            return array_merge($entity->toArray(), [
+                'owner_name'  => $row['owner_name'],
+                'owner_email' => $row['owner_email'],
+            ]);
+        }, $rows);
     }
 
     public function findById(int $id): ?array {
         $stmt = $this->pdo->prepare('SELECT * FROM inventory_items WHERE id = ? LIMIT 1');
         $stmt->execute([$id]);
         $row = $stmt->fetch();
-        return $row ?: null;
+        return $row ? InventoryItem::fromArray($row)->toArray() : null;
     }
 
     public function create(array $data): int {
+        $item = InventoryItem::fromArray($data);
         $stmt = $this->pdo->prepare(
             'INSERT INTO inventory_items (user_id, name, category, quantity, unit, expiration_date, purchase_date, notes)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
-            (int)$data['user_id'],
-            $data['name'],
-            $data['category'],
-            (float)$data['quantity'],
-            $data['unit'],
-            $data['expiration_date'] !== '' ? $data['expiration_date'] : null,
-            $data['purchase_date'] !== '' ? $data['purchase_date'] : null,
-            $data['notes'] !== '' ? $data['notes'] : null,
+            $item->getUserId(),
+            $item->getName(),
+            $item->getCategory(),
+            $item->getQuantity(),
+            $item->getUnit(),
+            $item->getExpirationDate(),
+            $item->getPurchaseDate(),
+            $item->getNotes(),
         ]);
         return (int)$this->pdo->lastInsertId();
     }
 
     public function update(int $id, array $data): bool {
+        $item = InventoryItem::fromArray($data);
         $stmt = $this->pdo->prepare(
             'UPDATE inventory_items
              SET name = ?, category = ?, quantity = ?, unit = ?, expiration_date = ?, purchase_date = ?, notes = ?
              WHERE id = ?'
         );
         return $stmt->execute([
-            $data['name'],
-            $data['category'],
-            (float)$data['quantity'],
-            $data['unit'],
-            $data['expiration_date'] !== '' ? $data['expiration_date'] : null,
-            $data['purchase_date'] !== '' ? $data['purchase_date'] : null,
-            $data['notes'] !== '' ? $data['notes'] : null,
+            $item->getName(),
+            $item->getCategory(),
+            $item->getQuantity(),
+            $item->getUnit(),
+            $item->getExpirationDate(),
+            $item->getPurchaseDate(),
+            $item->getNotes(),
             $id,
         ]);
     }
@@ -114,7 +132,19 @@ final class InventoryModel {
              ORDER BY (i.expiration_date IS NULL) ASC, i.expiration_date ASC, p.created_at DESC'
         );
         $stmt->execute([$userId]);
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll();
+
+        return array_map(static function (array $row): array {
+            $entity = PantryRecipeIdea::fromArray($row);
+            return array_merge($entity->toArray(), [
+                'item_name'        => $row['item_name'],
+                'expiration_date'  => $row['expiration_date'],
+                'recipe_title'     => $row['recipe_title'],
+                'recipe_category'  => $row['recipe_category'],
+                'preparation_time' => (int)$row['preparation_time'],
+                'cooking_time'     => (int)$row['cooking_time'],
+            ]);
+        }, $rows);
     }
 
     /**
@@ -183,7 +213,16 @@ final class InventoryModel {
 
                 $reason = 'Matches ingredient: ' . $matchedIngredient
                     . (!empty($item['expiration_date']) ? ' (exp: ' . $item['expiration_date'] . ')' : '');
-                $ins->execute([(int)$item['id'], $recipeId, $reason]);
+                $idea = new PantryRecipeIdea(
+                    inventoryItemId: (int)$item['id'],
+                    recipeId: $recipeId,
+                    suggestionReason: $reason
+                );
+                $ins->execute([
+                    $idea->getInventoryItemId(),
+                    $idea->getRecipeId(),
+                    $idea->getSuggestionReason(),
+                ]);
                 $added += $ins->rowCount();
             }
         }
@@ -191,14 +230,6 @@ final class InventoryModel {
     }
 
     public static function expiryStatus(?string $date): string {
-        if (!$date) {
-            return 'none';
-        }
-        $today = new DateTimeImmutable('today');
-        $exp = new DateTimeImmutable($date);
-        $diff = (int)$today->diff($exp)->format('%r%a');
-        if ($diff < 0) return 'expired';
-        if ($diff <= 5) return 'soon';
-        return 'fresh';
+        return InventoryItem::computeExpiryStatus($date);
     }
 }

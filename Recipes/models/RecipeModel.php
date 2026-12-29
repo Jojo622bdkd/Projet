@@ -1,11 +1,14 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/Recipe.php';
+require_once __DIR__ . '/RecipeIngredient.php';
+
 final class RecipeModel {
     private PDO $pdo;
 
-    public const CATEGORIES = ['traditional', 'salad', 'soup', 'breakfast', 'dinner', 'dessert'];
-    public const DIFFICULTIES = ['easy', 'medium', 'hard'];
+    public const CATEGORIES = Recipe::CATEGORIES;
+    public const DIFFICULTIES = Recipe::DIFFICULTIES;
 
     public function __construct() {
         $this->pdo = db();
@@ -41,7 +44,15 @@ final class RecipeModel {
         $sql .= ' ORDER BY r.created_at DESC';
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll();
+
+        return array_map(static function (array $row): array {
+            $entity = Recipe::fromArray($row);
+            return array_merge($entity->toArray(), [
+                'author_name'      => $row['author_name'],
+                'ingredient_count' => (int)$row['ingredient_count'],
+            ]);
+        }, $rows);
     }
 
     public function findById(int $id): ?array {
@@ -52,30 +63,39 @@ final class RecipeModel {
              WHERE r.id = ? LIMIT 1'
         );
         $stmt->execute([$id]);
-        $recipe = $stmt->fetch();
-        if (!$recipe) {
+        $row = $stmt->fetch();
+        if (!$row) {
             return null;
         }
+        $entity = Recipe::fromArray($row);
+        $recipe = array_merge($entity->toArray(), ['author_name' => $row['author_name']]);
         $recipe['ingredients'] = $this->getIngredients($id);
         return $recipe;
     }
 
     public function getIngredients(int $recipeId): array {
         $stmt = $this->pdo->prepare(
-            'SELECT id, recipe_id, ingredient_name, quantity, unit
+            'SELECT id, recipe_id, ingredient_name, quantity, unit, created_at
              FROM recipe_ingredients
              WHERE recipe_id = ?
              ORDER BY id ASC'
         );
         $stmt->execute([$recipeId]);
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll();
+
+        return array_map(
+            fn(array $row): array => RecipeIngredient::fromArray($row)->toArray(),
+            $rows
+        );
     }
 
     public function create(array $data, array $ingredients): int {
         $this->pdo->beginTransaction();
         try {
-            $summaryNames = array_filter(array_map(fn($i) => trim((string)$i['name']), $ingredients));
+            $summaryNames = array_filter(array_map(fn($i) => trim((string)($i['name'] ?? $i['ingredient_name'] ?? '')), $ingredients));
             $ingredientsData = implode(', ', $summaryNames);
+            $data['ingredients_data'] = $ingredientsData !== '' ? $ingredientsData : ($data['ingredients_data'] ?? null);
+            $recipe = Recipe::fromArray($data);
 
             $stmt = $this->pdo->prepare(
                 'INSERT INTO recipes
@@ -84,20 +104,20 @@ final class RecipeModel {
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $stmt->execute([
-                (int)$data['user_id'],
-                $data['title'],
-                $data['description'],
-                $data['category'],
-                (int)$data['preparation_time'],
-                (int)$data['cooking_time'],
-                $data['difficulty'],
-                max(1, (int)$data['servings']),
-                $data['instructions'],
-                $ingredientsData !== '' ? $ingredientsData : ($data['ingredients_data'] ?? null),
-                $data['nutritional_information'] !== '' ? $data['nutritional_information'] : null,
-                $data['allergens'] !== '' ? $data['allergens'] : null,
-                $data['image'] ?? null,
-                $data['status'] ?? 'published',
+                $recipe->getUserId(),
+                $recipe->getTitle(),
+                $recipe->getDescription(),
+                $recipe->getCategory(),
+                $recipe->getPreparationTime(),
+                $recipe->getCookingTime(),
+                $recipe->getDifficulty(),
+                $recipe->getServings(),
+                $recipe->getInstructions(),
+                $recipe->getIngredientsData(),
+                $recipe->getNutritionalInformation(),
+                $recipe->getAllergens(),
+                $recipe->getImage(),
+                $recipe->getStatus(),
             ]);
             $recipeId = (int)$this->pdo->lastInsertId();
             $this->replaceIngredients($recipeId, $ingredients);
@@ -112,8 +132,10 @@ final class RecipeModel {
     public function update(int $id, array $data, array $ingredients): bool {
         $this->pdo->beginTransaction();
         try {
-            $summaryNames = array_filter(array_map(fn($i) => trim((string)$i['name']), $ingredients));
+            $summaryNames = array_filter(array_map(fn($i) => trim((string)($i['name'] ?? $i['ingredient_name'] ?? '')), $ingredients));
             $ingredientsData = implode(', ', $summaryNames);
+            $data['ingredients_data'] = $ingredientsData !== '' ? $ingredientsData : null;
+            $recipe = Recipe::fromArray($data);
 
             $fields = [
                 'title = ?', 'description = ?', 'category = ?', 'preparation_time = ?',
@@ -121,22 +143,22 @@ final class RecipeModel {
                 'ingredients_data = ?', 'nutritional_information = ?', 'allergens = ?', 'status = ?'
             ];
             $params = [
-                $data['title'],
-                $data['description'],
-                $data['category'],
-                (int)$data['preparation_time'],
-                (int)$data['cooking_time'],
-                $data['difficulty'],
-                max(1, (int)$data['servings']),
-                $data['instructions'],
-                $ingredientsData !== '' ? $ingredientsData : null,
-                $data['nutritional_information'] !== '' ? $data['nutritional_information'] : null,
-                $data['allergens'] !== '' ? $data['allergens'] : null,
-                $data['status'] ?? 'published',
+                $recipe->getTitle(),
+                $recipe->getDescription(),
+                $recipe->getCategory(),
+                $recipe->getPreparationTime(),
+                $recipe->getCookingTime(),
+                $recipe->getDifficulty(),
+                $recipe->getServings(),
+                $recipe->getInstructions(),
+                $recipe->getIngredientsData(),
+                $recipe->getNutritionalInformation(),
+                $recipe->getAllergens(),
+                $recipe->getStatus(),
             ];
-            if (!empty($data['image'])) {
+            if ($recipe->getImage() !== null) {
                 $fields[] = 'image = ?';
-                $params[] = $data['image'];
+                $params[] = $recipe->getImage();
             }
             $params[] = $id;
             $stmt = $this->pdo->prepare('UPDATE recipes SET ' . implode(', ', $fields) . ' WHERE id = ?');
@@ -160,13 +182,16 @@ final class RecipeModel {
              VALUES (?, ?, ?, ?)'
         );
         foreach ($ingredients as $ing) {
-            $name = trim((string)($ing['name'] ?? ''));
-            if ($name === '') {
+            $item = RecipeIngredient::fromArray(array_merge($ing, ['recipe_id' => $recipeId]));
+            if ($item->getIngredientName() === '') {
                 continue;
             }
-            $qty = max(0, (float)($ing['quantity'] ?? 0));
-            $unit = trim((string)($ing['unit'] ?? 'g')) ?: 'g';
-            $ins->execute([$recipeId, $name, $qty, $unit]);
+            $ins->execute([
+                $item->getRecipeId(),
+                $item->getIngredientName(),
+                $item->getQuantity(),
+                $item->getUnit(),
+            ]);
         }
     }
 
